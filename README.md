@@ -2,6 +2,7 @@
 
 A small cinema web app: browse movies, see screenings and book seats.
 Built with Spring Boot 4, Spring Data JPA, Thymeleaf and an in-memory H2 database.
+It also exposes a secured JSON REST API (Spring Security, HTTP Basic) documented with Swagger UI.
 
 ## Run it
 
@@ -69,16 +70,87 @@ bookings and posters stay after a restart.
 HTML forms only send GET and POST, so `PUT` and `DELETE` are sent as `POST ...?_method=put|delete`
 and turned into the real method by Spring (`spring.mvc.hiddenmethod.filter.enabled=true`).
 
+## REST API
+
+The same data is available as JSON under `/api`. Swagger UI documents every endpoint and lets you try them:
+<http://localhost:8080/swagger-ui.html> (raw spec: `/v3/api-docs`).
+
+**Logins** (stored in the `app_user` table with BCrypt hashes, created on startup):
+
+| Username | Password | Role |
+|---|---|---|
+| `admin` | `admin123` | ADMIN |
+| `user` | `user123` | USER |
+
+These are demo accounts. Roles are stored but not enforced yet: any logged-in user can use every protected endpoint.
+
+**Access rules**
+
+- `GET /api/movies/**` and `GET /api/screenings/**` are public.
+- Every other `/api/**` call needs HTTP Basic credentials: POST, PUT and DELETE on movies and screenings,
+  and everything under `/api/bookings` (bookings contain customer emails).
+- Swagger UI, `/v3/api-docs`, the H2 console and the HTML pages need no login.
+- In Swagger UI click **Authorize**, enter a username and password, then try the protected endpoints.
+- CSRF is disabled because the API is stateless JSON. Logout is configured with the Spring Security defaults.
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| GET | `/api/movies` | no | list; params `title`, `genre` |
+| GET | `/api/movies/{id}` | no | one movie |
+| POST | `/api/movies` | yes | create (201) |
+| PUT | `/api/movies/{id}` | yes | update |
+| DELETE | `/api/movies/{id}` | yes | delete (204); 409 if it has bookings |
+| GET | `/api/screenings`, `/api/screenings/{id}` | no | list / one screening |
+| POST | `/api/screenings` | yes | create (201); 409 if the hall is taken at that time |
+| PUT | `/api/screenings/{id}` | yes | update |
+| DELETE | `/api/screenings/{id}` | yes | delete (204); 409 if it has bookings |
+| GET | `/api/bookings`, `/api/bookings/{id}` | yes | list / one booking |
+| POST | `/api/bookings` | yes | book seats (201); 409 if not enough seats |
+| DELETE | `/api/bookings/{id}` | yes | cancel (204) |
+
+Example:
+
+```
+curl http://localhost:8080/api/movies
+curl -u admin:admin123 -X POST http://localhost:8080/api/movies \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Test","description":"d","durationMinutes":100,"releaseDate":"2024-01-02","genreIds":[1]}'
+```
+
+**Errors** are always JSON, produced by `ApiExceptionHandler` (a `@RestControllerAdvice`):
+
+```json
+{
+  "timestamp": "2026-12-15T16:24:12.75",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "path": "/api/movies",
+  "fieldErrors": { "title": "Title is required" }
+}
+```
+
+| Status | When |
+|---|---|
+| 400 | validation errors (with `fieldErrors`), malformed JSON, invalid id such as `/api/movies/abc` |
+| 401 | missing or wrong credentials |
+| 404 | movie, screening or booking id does not exist |
+| 409 | business rule broken (no seats left, hall already used, delete blocked by bookings) or data conflict |
+| 500 | anything unexpected (logged on the server) |
+
+The HTML pages keep their own error page (`GlobalExceptionHandler`).
+
 ## How it is built
 
 ```
 com.kinoapp.kino
-  entity/      Movie, Genre, Screening, Booking
+  entity/      Movie, Genre, Screening, Booking, AppUser
   repository/  Spring Data JPA repositories
   service/     business rules, @Transactional, file storage, Ghibli API client
-  controller/  Thymeleaf controllers and the global error handler
-  dto/         form objects with validation (MovieForm, ScreeningForm, BookingForm)
-  config/      WebConfig (serves uploaded posters), DataSeeder
+  controller/  Thymeleaf controllers, REST controllers (*ApiController), both error handlers
+  dto/         form objects with validation (MovieForm, ScreeningForm, BookingForm),
+               API responses (MovieResponse, ...) and ErrorResponse
+  config/      SecurityConfig, DbUserDetailsService, OpenApiConfig, WebConfig (serves posters), DataSeeder
 ```
 
 **Data model**
@@ -106,8 +178,11 @@ com.kinoapp.kino
 
 ## Known limits
 
-- There is no login or user accounts. Anyone can add, edit or delete movies, and "My bookings"
-  trusts the email that is typed in.
+- Only the `/api` endpoints are protected. The HTML pages have no login: anyone can add, edit or
+  delete movies there, and "My bookings" trusts the email that is typed in.
+- Demo passwords are hardcoded in `DataSeeder`, and there is no registration endpoint.
+- The API movie list returns at most 1000 movies and has no paging parameters.
+- Lowering a screening's seat count below the seats already booked is not blocked.
 - Two screenings in the same hall are only rejected when they start at exactly the same time;
   overlapping run times are not checked.
 - Posters and the Archivo font load from the internet.
