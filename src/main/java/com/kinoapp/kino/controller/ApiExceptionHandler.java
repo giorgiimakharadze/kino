@@ -1,0 +1,78 @@
+package com.kinoapp.kino.controller;
+
+import com.kinoapp.kino.dto.ErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+// JSON errors for the @RestController API only; the HTML pages keep GlobalExceptionHandler
+@Slf4j
+@RestControllerAdvice(annotations = RestController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class ApiExceptionHandler {
+
+    // Missing movie/screening/booking (thrown by the services)
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleStatus(ResponseStatusException ex, HttpServletRequest req) {
+        return body(HttpStatus.valueOf(ex.getStatusCode().value()), ex.getReason(), req, null);
+    }
+
+    // Bean validation failed on @RequestBody
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest req) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(f -> fields.putIfAbsent(f.getField(), f.getDefaultMessage()));
+        return body(HttpStatus.BAD_REQUEST, "Validation failed", req, fields);
+    }
+
+    // Broken JSON, wrong types, bad date format
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest req) {
+        return body(HttpStatus.BAD_REQUEST, "Malformed or unreadable JSON body", req, null);
+    }
+
+    // e.g. /api/movies/abc
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
+        return body(HttpStatus.BAD_REQUEST, "Parameter '" + ex.getName() + "' has an invalid value", req, null);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleBadInput(IllegalArgumentException ex, HttpServletRequest req) {
+        return body(HttpStatus.BAD_REQUEST, ex.getMessage(), req, null);
+    }
+
+    // Business rule broken: no seats left, hall taken, movie has bookings
+    @ExceptionHandler({IllegalStateException.class, DataIntegrityViolationException.class})
+    public ResponseEntity<ErrorResponse> handleConflict(Exception ex, HttpServletRequest req) {
+        String msg = ex instanceof IllegalStateException ? ex.getMessage() : "Request conflicts with existing data";
+        return body(HttpStatus.CONFLICT, msg, req, null);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleOther(Exception ex, HttpServletRequest req) {
+        log.error("Unhandled API error", ex);
+        return body(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", req, null);
+    }
+
+    private ResponseEntity<ErrorResponse> body(HttpStatus status, String message, HttpServletRequest req,
+                                               Map<String, String> fields) {
+        return ResponseEntity.status(status).body(new ErrorResponse(
+                LocalDateTime.now(), status.value(), status.getReasonPhrase(), message, req.getRequestURI(), fields));
+    }
+}

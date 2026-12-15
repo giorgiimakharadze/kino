@@ -33,18 +33,47 @@ public class ScreeningService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Screening not found"));
     }
 
+    @Transactional(readOnly = true)
+    public List<Screening> all() {
+        return screeningRepository.findAll();
+    }
+
     @Transactional
     public Screening create(ScreeningForm form) {
         // shortcut: only the exact same start time is caught, not overlapping runtimes; upgrade if halls need real scheduling
         if (screeningRepository.existsByHallAndStartTime(form.getHall(), form.getStartTime())) {
             throw new IllegalStateException("That hall is already used at this time");
         }
-        Screening s = new Screening();
+        return screeningRepository.save(apply(new Screening(), form));
+    }
+
+    @Transactional
+    public Screening update(Long id, ScreeningForm form) {
+        Screening s = get(id);
+        boolean slotChanged = !s.getHall().equals(form.getHall()) || !s.getStartTime().equals(form.getStartTime());
+        if (slotChanged && screeningRepository.existsByHallAndStartTime(form.getHall(), form.getStartTime())) {
+            throw new IllegalStateException("That hall is already used at this time");
+        }
+        // shortcut: seats can be lowered below the already booked count; upgrade if that matters
+        return screeningRepository.save(apply(s, form));
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Screening s = get(id);
+        // Never silently wipe customers' tickets
+        if (!s.getBookings().isEmpty()) {
+            throw new IllegalStateException("Cannot delete a screening that has bookings");
+        }
+        screeningRepository.delete(s);
+    }
+
+    private Screening apply(Screening s, ScreeningForm form) {
         s.setMovie(movieService.get(form.getMovieId()));
         s.setStartTime(form.getStartTime());
         s.setHall(form.getHall());
         s.setTotalSeats(form.getTotalSeats());
         s.setPrice(form.getPrice());
-        return screeningRepository.save(s);
+        return s;
     }
 }

@@ -1,5 +1,6 @@
 package com.kinoapp.kino.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -37,6 +38,7 @@ public class MovieForm {
     // IDs of the selected genres
     private Set<Long> genreIds = new HashSet<>();
 
-    // Optional poster image
+    // Optional poster image (multipart pages only, not part of the JSON API)
+    @JsonIgnore
     private MultipartFile poster;
 }

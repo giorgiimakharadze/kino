@@ -58,6 +58,23 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
+    public Booking get(Long id) {
+        return bookingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Booking> all() {
+        return bookingRepository.findAll();
+    }
+
+    // API cancel: the caller is already authenticated, so no email check
+    @Transactional
+    public void delete(Long id) {
+        bookingRepository.delete(get(id));
+    }
+
+    @Transactional(readOnly = true)
     public List<Booking> findByEmail(String email) {
         return bookingRepository.findByCustomerEmailIgnoreCase(email);
     }

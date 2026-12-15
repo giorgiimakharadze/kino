@@ -1,6 +1,9 @@
 package com.kinoapp.kino.config;
 
+import com.kinoapp.kino.entity.AppUser;
 import com.kinoapp.kino.entity.Genre;
+import com.kinoapp.kino.repository.AppUserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.kinoapp.kino.entity.Movie;
 import com.kinoapp.kino.entity.Screening;
 import com.kinoapp.kino.repository.GenreRepository;
@@ -71,6 +74,17 @@ public class DataSeeder {
             Sample.of("Iron Harbor", "A retired captain takes one last job to save his port.", 122, LocalDate.of(2025, 1, 24), "Action", "Drama"),
             Sample.of("The Unreliable Witness", "A lawyer must trust the one person who always lies.", 115, LocalDate.of(2021, 3, 5), "Thriller"),
             Sample.of("Love and Lasagna", "A food critic falls for the chef she just gave a bad review.", 96, LocalDate.of(2025, 2, 14), "Romance", "Comedy"));
+
+    // Demo logins for the API (in-memory DB, so they exist on every start); change before any real use
+    @Bean
+    CommandLineRunner seedUsers(AppUserRepository users, PasswordEncoder encoder) {
+        return args -> {
+            if (users.count() == 0) {
+                users.save(new AppUser("admin", encoder.encode("admin123"), "ADMIN"));
+                users.save(new AppUser("user", encoder.encode("user123"), "USER"));
+            }
+        };
+    }
 
     // Tests switch this off (app.seed=false) so they do not call the web API
     @Bean
