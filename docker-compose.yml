@@ -3,6 +3,11 @@ services:
     build: .
     ports:
       - "8080:8080"
+    environment:
+      SPRING_H2_CONSOLE_ENABLED: "false"
+      # set KINO_ADMIN_PASSWORD / KINO_USER_PASSWORD in your shell or a .env file to change the first-start logins
+      APP_ADMIN_PASSWORD: ${KINO_ADMIN_PASSWORD:-admin123}
+      APP_USER_PASSWORD: ${KINO_USER_PASSWORD:-user123}
     volumes:
       - kino-data:/app/data         # the H2 database file
       - kino-uploads:/app/uploads   # uploaded posters

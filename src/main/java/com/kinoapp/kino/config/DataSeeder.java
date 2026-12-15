@@ -11,6 +11,7 @@ import com.kinoapp.kino.repository.MovieRepository;
 import com.kinoapp.kino.repository.ScreeningRepository;
 import com.kinoapp.kino.service.MovieApiClient;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -75,13 +76,15 @@ public class DataSeeder {
             Sample.of("The Unreliable Witness", "A lawyer must trust the one person who always lies.", 115, LocalDate.of(2021, 3, 5), "Thriller"),
             Sample.of("Love and Lasagna", "A food critic falls for the chef she just gave a bad review.", 96, LocalDate.of(2025, 2, 14), "Romance", "Comedy"));
 
-    // Demo logins for the API (in-memory DB, so they exist on every start); change before any real use
+    // First-start logins; passwords come from app.admin-password / app.user-password (env APP_ADMIN_PASSWORD ...)
     @Bean
-    CommandLineRunner seedUsers(AppUserRepository users, PasswordEncoder encoder) {
+    CommandLineRunner seedUsers(AppUserRepository users, PasswordEncoder encoder,
+                                @Value("${app.admin-password}") String adminPassword,
+                                @Value("${app.user-password}") String userPassword) {
         return args -> {
             if (users.count() == 0) {
-                users.save(new AppUser("admin", encoder.encode("admin123"), "ADMIN"));
-                users.save(new AppUser("user", encoder.encode("user123"), "USER"));
+                users.save(new AppUser("admin", encoder.encode(adminPassword), "ADMIN"));
+                users.save(new AppUser("user", encoder.encode(userPassword), "USER"));
             }
         };
     }

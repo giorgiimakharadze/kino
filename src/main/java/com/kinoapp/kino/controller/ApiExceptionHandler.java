@@ -2,7 +2,6 @@ package com.kinoapp.kino.controller;
 
 import com.kinoapp.kino.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,8 +19,8 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-// JSON errors for the @RestController API only; the HTML pages keep GlobalExceptionHandler
-@Slf4j
+// JSON errors for the @RestController API only; the HTML pages keep GlobalExceptionHandler.
+// No catch-all on purpose: Spring answers its own request errors (415, 405...) and Boot answers real crashes with a JSON 500.
 @RestControllerAdvice(annotations = RestController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ApiExceptionHandler {
@@ -62,12 +61,6 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> handleConflict(Exception ex, HttpServletRequest req) {
         String msg = ex instanceof IllegalStateException ? ex.getMessage() : "Request conflicts with existing data";
         return body(HttpStatus.CONFLICT, msg, req, null);
-    }
-
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleOther(Exception ex, HttpServletRequest req) {
-        log.error("Unhandled API error", ex);
-        return body(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", req, null);
     }
 
     private ResponseEntity<ErrorResponse> body(HttpStatus status, String message, HttpServletRequest req,

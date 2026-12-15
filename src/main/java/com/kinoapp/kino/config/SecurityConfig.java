@@ -31,7 +31,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/screenings/**").permitAll()
                         // Everything else under /api (writes, all of /api/bookings) needs a login
                         .requestMatchers("/api/**").authenticated()
-                        // Swagger UI, API docs, H2 console and the Thymeleaf site stay open
+                        // Website: changing movies/screenings (and the forms for it) needs a login;
+                        // browsing, booking and cancelling stay public
+                        .requestMatchers(HttpMethod.POST, "/movies/**", "/screenings").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/movies/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/movies/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/movies/new", "/movies/*/edit", "/movies/*/screenings/new").authenticated()
+                        // Raw database access: admins only
+                        .requestMatchers("/h2-console/**").hasRole("ADMIN")
+                        // Swagger UI, API docs and the rest of the website stay open
                         .anyRequest().permitAll());
         return http.build();
     }

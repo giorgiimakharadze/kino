@@ -22,6 +22,7 @@ If the API cannot be reached it falls back to 10 built-in sample movies. The dat
 so everything you add is gone after a restart.
 
 **H2 console:** <http://localhost:8080/h2-console> with JDBC URL `jdbc:h2:mem:kinodb`, user `sa`, empty password.
+The browser first asks for the app login of an admin (`admin` / `admin123`). In Docker the console is switched off.
 
 ## Run it with Docker (data is kept)
 
@@ -82,14 +83,21 @@ The same data is available as JSON under `/api`. Swagger UI documents every endp
 | `admin` | `admin123` | ADMIN |
 | `user` | `user123` | USER |
 
-These are demo accounts. Roles are stored but not enforced yet: any logged-in user can use every protected endpoint.
+These are demo accounts, created on the first start. Set other passwords with the environment variables
+`APP_ADMIN_PASSWORD` and `APP_USER_PASSWORD` (Docker: `KINO_ADMIN_PASSWORD`, `KINO_USER_PASSWORD`), or the
+properties `app.admin-password` / `app.user-password`. They only apply while the user table is empty, so with
+Docker's saved data run `docker compose down -v` first.
+Roles are stored but not enforced yet, except for the H2 console: any logged-in user can use every protected endpoint.
 
 **Access rules**
 
 - `GET /api/movies/**` and `GET /api/screenings/**` are public.
 - Every other `/api/**` call needs HTTP Basic credentials: POST, PUT and DELETE on movies and screenings,
   and everything under `/api/bookings` (bookings contain customer emails).
-- Swagger UI, `/v3/api-docs`, the H2 console and the HTML pages need no login.
+- On the website, browsing, booking and cancelling are public. Adding, editing and deleting movies, adding
+  screenings and the forms for those need a login (the browser shows a Basic login popup).
+- The H2 console needs the `ADMIN` login (and is switched off in Docker).
+- Swagger UI and `/v3/api-docs` need no login.
 - In Swagger UI click **Authorize**, enter a username and password, then try the protected endpoints.
 - CSRF is disabled because the API is stateless JSON. Logout is configured with the Spring Security defaults.
 
@@ -136,7 +144,8 @@ curl -u admin:admin123 -X POST http://localhost:8080/api/movies \
 | 401 | missing or wrong credentials |
 | 404 | movie, screening or booking id does not exist |
 | 409 | business rule broken (no seats left, hall already used, delete blocked by bookings) or data conflict |
-| 500 | anything unexpected (logged on the server) |
+| 415 / 405 | wrong Content-Type or HTTP method (Spring's own answer) |
+| 500 | anything unexpected (Spring Boot's JSON error) |
 
 The HTML pages keep their own error page (`GlobalExceptionHandler`).
 
@@ -178,9 +187,9 @@ com.kinoapp.kino
 
 ## Known limits
 
-- Only the `/api` endpoints are protected. The HTML pages have no login: anyone can add, edit or
-  delete movies there, and "My bookings" trusts the email that is typed in.
-- Demo passwords are hardcoded in `DataSeeder`, and there is no registration endpoint.
+- "My bookings" trusts the email that is typed in, and anyone can book and cancel without a login.
+- The demo passwords default to `admin123` / `user123` and there is no registration endpoint.
+- Login is HTTP Basic, so use HTTPS before putting this on a real network.
 - The API movie list returns at most 1000 movies and has no paging parameters.
 - Lowering a screening's seat count below the seats already booked is not blocked.
 - Two screenings in the same hall are only rejected when they start at exactly the same time;
