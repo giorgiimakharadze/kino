@@ -2,6 +2,7 @@ package com.kinoapp.kino.service;
 
 import com.kinoapp.kino.dto.ScreeningForm;
 import com.kinoapp.kino.entity.Screening;
+import com.kinoapp.kino.repository.BookingRepository;
 import com.kinoapp.kino.repository.ScreeningRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,10 +17,13 @@ public class ScreeningService {
 
     private final ScreeningRepository screeningRepository;
     private final MovieService movieService;
+    private final BookingRepository bookingRepository;
 
-    public ScreeningService(ScreeningRepository screeningRepository, MovieService movieService) {
+    public ScreeningService(ScreeningRepository screeningRepository, MovieService movieService,
+                            BookingRepository bookingRepository) {
         this.screeningRepository = screeningRepository;
         this.movieService = movieService;
+        this.bookingRepository = bookingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +66,7 @@ public class ScreeningService {
     public void delete(Long id) {
         Screening s = get(id);
         // Never silently wipe customers' tickets
-        if (!s.getBookings().isEmpty()) {
+        if (bookingRepository.existsByScreening_Id(id)) {
             throw new IllegalStateException("Cannot delete a screening that has bookings");
         }
         screeningRepository.delete(s);

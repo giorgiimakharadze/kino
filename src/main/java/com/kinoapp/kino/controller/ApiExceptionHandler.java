@@ -2,6 +2,7 @@ package com.kinoapp.kino.controller;
 
 import com.kinoapp.kino.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -21,6 +22,7 @@ import java.util.Map;
 
 // JSON errors for the @RestController API only; the HTML pages keep GlobalExceptionHandler.
 // No catch-all on purpose: Spring answers its own request errors (415, 405...) and Boot answers real crashes with a JSON 500.
+@Slf4j
 @RestControllerAdvice(annotations = RestController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ApiExceptionHandler {
@@ -53,12 +55,15 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadInput(IllegalArgumentException ex, HttpServletRequest req) {
+        // Library bugs throw this type too, so keep a trace
+        log.warn("Request failed", ex);
         return body(HttpStatus.BAD_REQUEST, ex.getMessage(), req, null);
     }
 
     // Business rule broken: no seats left, hall taken, movie has bookings
     @ExceptionHandler({IllegalStateException.class, DataIntegrityViolationException.class})
     public ResponseEntity<ErrorResponse> handleConflict(Exception ex, HttpServletRequest req) {
+        log.warn("Request failed", ex);
         String msg = ex instanceof IllegalStateException ? ex.getMessage() : "Request conflicts with existing data";
         return body(HttpStatus.CONFLICT, msg, req, null);
     }

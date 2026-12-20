@@ -89,6 +89,9 @@ public class MovieService {
         Set<Genre> genres = new HashSet<>();
         if (form.getGenreIds() != null) {
             genres.addAll(genreRepository.findAllById(form.getGenreIds()));
+            if (genres.size() != form.getGenreIds().size()) {
+                throw new IllegalArgumentException("Unknown genre id");
+            }
         }
         movie.setGenres(genres);
 

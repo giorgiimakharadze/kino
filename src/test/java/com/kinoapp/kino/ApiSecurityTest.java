@@ -1,6 +1,8 @@
 package com.kinoapp.kino;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kinoapp.kino.entity.Genre;
+import com.kinoapp.kino.repository.GenreRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +37,8 @@ class ApiSecurityTest {
     private MockMvc mvc;
     @Autowired
     private UserDetailsService userDetailsService;
+    @Autowired
+    private GenreRepository genreRepository;
 
     // --- who may do what ---
 
@@ -107,6 +111,78 @@ class ApiSecurityTest {
         mvc.perform(delete("/api/movies/" + id).with(httpBasic("admin", "admin123")))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/movies/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unknownGenreIdIs400AndKnownOneIsLinked() throws Exception {
+        Long genreId = genreRepository.save(new Genre("Test genre")).getId();
+        mvc.perform(post("/api/movies").with(httpBasic("admin", "admin123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MOVIE.replace("}", ",\"genreIds\":[" + genreId + "]}")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.genres[0]").value("Test genre"));
+        mvc.perform(post("/api/movies").with(httpBasic("admin", "admin123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MOVIE.replace("}", ",\"genreIds\":[" + genreId + ",999999]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unknown genre id"));
+    }
+
+    // --- screening update and delete ---
+
+    @Test
+    void screeningUpdateIsRejectedOnlyWhenItMovesOntoATakenSlot() throws Exception {
+        int movieId = createMovie();
+        String start = LocalDateTime.now().plusDays(1).withNano(0).toString();
+        createScreening(movieId, "H1", start);
+        int second = createScreening(movieId, "H2", start);
+
+        // moving onto H1 at the same time: taken
+        mvc.perform(put("/api/screenings/" + second).with(httpBasic("admin", "admin123"))
+                        .contentType(MediaType.APPLICATION_JSON).content(screeningJson(movieId, "H1", start, 20)))
+                .andExpect(status().isConflict());
+        // same hall and time, other seats: it must not clash with itself
+        mvc.perform(put("/api/screenings/" + second).with(httpBasic("admin", "admin123"))
+                        .contentType(MediaType.APPLICATION_JSON).content(screeningJson(movieId, "H2", start, 20)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSeats").value(20));
+    }
+
+    @Test
+    void screeningWithBookingsCannotBeDeleted() throws Exception {
+        int movieId = createMovie();
+        String start = LocalDateTime.now().plusDays(1).withNano(0).toString();
+        int booked = createScreening(movieId, "H1", start);
+        int empty = createScreening(movieId, "H2", start);
+
+        mvc.perform(post("/api/bookings").with(httpBasic("user", "user123"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"screeningId\":" + booked
+                                + ",\"customerName\":\"Ann\",\"customerEmail\":\"a@b.co\",\"seats\":1}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(delete("/api/screenings/" + booked).with(httpBasic("admin", "admin123")))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/screenings/" + empty).with(httpBasic("admin", "admin123")))
+                .andExpect(status().isNoContent());
+    }
+
+    private int createMovie() throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/movies").with(httpBasic("admin", "admin123"))
+                        .contentType(MediaType.APPLICATION_JSON).content(MOVIE))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private int createScreening(int movieId, String hall, String start) throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/screenings").with(httpBasic("admin", "admin123"))
+                        .contentType(MediaType.APPLICATION_JSON).content(screeningJson(movieId, hall, start, 5)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private String screeningJson(int movieId, String hall, String start, int seats) {
+        return "{\"movieId\":" + movieId + ",\"startTime\":\"" + start + "\",\"hall\":\"" + hall
+                + "\",\"totalSeats\":" + seats + ",\"price\":9.5}";
     }
 
     // --- JSON errors ---
