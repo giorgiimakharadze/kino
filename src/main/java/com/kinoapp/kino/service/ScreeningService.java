@@ -4,6 +4,7 @@ import com.kinoapp.kino.dto.ScreeningForm;
 import com.kinoapp.kino.entity.Screening;
 import com.kinoapp.kino.repository.BookingRepository;
 import com.kinoapp.kino.repository.ScreeningRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Slf4j
 @Service
 public class ScreeningService {
 
@@ -48,7 +50,9 @@ public class ScreeningService {
         if (screeningRepository.existsByHallAndStartTime(form.getHall(), form.getStartTime())) {
             throw new IllegalStateException("That hall is already used at this time");
         }
-        return screeningRepository.save(apply(new Screening(), form));
+        Screening saved = screeningRepository.save(apply(new Screening(), form));
+        log.info("Screening created id={} movie={} hall={}", saved.getId(), form.getMovieId(), saved.getHall());
+        return saved;
     }
 
     @Transactional
@@ -59,7 +63,9 @@ public class ScreeningService {
             throw new IllegalStateException("That hall is already used at this time");
         }
         // shortcut: seats can be lowered below the already booked count; upgrade if that matters
-        return screeningRepository.save(apply(s, form));
+        Screening saved = screeningRepository.save(apply(s, form));
+        log.info("Screening updated id={}", id);
+        return saved;
     }
 
     @Transactional
@@ -70,6 +76,7 @@ public class ScreeningService {
             throw new IllegalStateException("Cannot delete a screening that has bookings");
         }
         screeningRepository.delete(s);
+        log.info("Screening deleted id={}", id);
     }
 
     private Screening apply(Screening s, ScreeningForm form) {

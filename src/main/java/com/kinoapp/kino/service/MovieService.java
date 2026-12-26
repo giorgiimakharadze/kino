@@ -6,6 +6,7 @@ import com.kinoapp.kino.entity.Movie;
 import com.kinoapp.kino.repository.BookingRepository;
 import com.kinoapp.kino.repository.GenreRepository;
 import com.kinoapp.kino.repository.MovieRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@Slf4j
 @Service
 public class MovieService {
 
@@ -58,14 +60,18 @@ public class MovieService {
     public Movie create(MovieForm form) {
         Movie movie = new Movie();
         apply(movie, form);
-        return movieRepository.save(movie);
+        Movie saved = movieRepository.save(movie);
+        log.info("Movie created id={} title=\"{}\"", saved.getId(), saved.getTitle());
+        return saved;
     }
 
     @Transactional
     public Movie update(Long id, MovieForm form) {
         Movie movie = get(id);
         apply(movie, form);
-        return movieRepository.save(movie);
+        Movie saved = movieRepository.save(movie);
+        log.info("Movie updated id={}", id);
+        return saved;
     }
 
     @Transactional
@@ -77,6 +83,7 @@ public class MovieService {
         }
         movieRepository.delete(movie);
         fileStorage.delete(movie.getPosterPath());
+        log.info("Movie deleted id={}", id);
     }
 
     // Copies form values onto the entity

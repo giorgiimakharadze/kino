@@ -5,6 +5,7 @@ import com.kinoapp.kino.entity.Booking;
 import com.kinoapp.kino.entity.Screening;
 import com.kinoapp.kino.repository.BookingRepository;
 import com.kinoapp.kino.repository.ScreeningRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Slf4j
 @Service
 public class BookingService {
 
@@ -43,7 +45,9 @@ public class BookingService {
         booking.setCustomerName(form.getCustomerName());
         booking.setCustomerEmail(form.getCustomerEmail());
         booking.setSeats(form.getSeats());
-        return bookingRepository.save(booking);
+        Booking saved = bookingRepository.save(booking);
+        log.info("Booking created id={} screening={} seats={}", saved.getId(), screening.getId(), saved.getSeats());
+        return saved;
     }
 
     @Transactional
@@ -55,6 +59,7 @@ public class BookingService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found");
         }
         bookingRepository.delete(booking);
+        log.info("Booking cancelled id={}", id);
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +77,7 @@ public class BookingService {
     @Transactional
     public void delete(Long id) {
         bookingRepository.delete(get(id));
+        log.info("Booking deleted id={}", id);
     }
 
     @Transactional(readOnly = true)

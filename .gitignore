@@ -41,3 +41,5 @@ uploads/
 skills-lock.json
 .agents
 .taste-skill/
+
+logs/
