@@ -20,18 +20,18 @@ import java.util.Set;
 @Setter
 public class MovieForm {
 
-    @NotBlank(message = "Title is required")
-    @Size(max = 200, message = "Title must be at most 200 characters")
+    @NotBlank(message = "{validation.movie.title.required}")
+    @Size(max = 200, message = "{validation.movie.title.size}")
     private String title;
 
-    @Size(max = 2000, message = "Description must be at most 2000 characters")
+    @Size(max = 2000, message = "{validation.movie.description.size}")
     private String description;
 
-    @Min(value = 1, message = "Duration must be at least 1 minute")
-    @Max(value = 600, message = "Duration must be at most 600 minutes")
+    @Min(value = 1, message = "{validation.movie.duration.min}")
+    @Max(value = 600, message = "{validation.movie.duration.max}")
     private int durationMinutes;
 
-    @NotNull(message = "Release date is required")
+    @NotNull(message = "{validation.movie.releaseDate.required}")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate releaseDate;
 

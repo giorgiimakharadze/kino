@@ -26,9 +26,11 @@ public class MovieService {
     private final GenreRepository genreRepository;
     private final BookingRepository bookingRepository;
     private final FileStorageService fileStorage;
+    private final Messages messages;
 
     public MovieService(MovieRepository movieRepository, GenreRepository genreRepository,
-                        BookingRepository bookingRepository, FileStorageService fileStorage) {
+                        BookingRepository bookingRepository, FileStorageService fileStorage, Messages messages) {
+        this.messages = messages;
         this.movieRepository = movieRepository;
         this.genreRepository = genreRepository;
         this.bookingRepository = bookingRepository;
@@ -48,7 +50,7 @@ public class MovieService {
     @Transactional(readOnly = true)
     public Movie get(Long id) {
         return movieRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, messages.get("error.movie.notFound")));
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +81,7 @@ public class MovieService {
         Movie movie = get(id);
         // Never silently wipe customers' tickets
         if (bookingRepository.existsByScreening_Movie_Id(id)) {
-            throw new IllegalStateException("Cannot delete a movie that has bookings");
+            throw new IllegalStateException(messages.get("error.movie.hasBookings"));
         }
         movieRepository.delete(movie);
         fileStorage.delete(movie.getPosterPath());
@@ -97,7 +99,7 @@ public class MovieService {
         if (form.getGenreIds() != null) {
             genres.addAll(genreRepository.findAllById(form.getGenreIds()));
             if (genres.size() != form.getGenreIds().size()) {
-                throw new IllegalArgumentException("Unknown genre id");
+                throw new IllegalArgumentException(messages.get("error.genre.unknown"));
             }
         }
         movie.setGenres(genres);

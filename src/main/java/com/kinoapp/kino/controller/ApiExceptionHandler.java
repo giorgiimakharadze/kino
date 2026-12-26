@@ -1,6 +1,7 @@
 package com.kinoapp.kino.controller;
 
 import com.kinoapp.kino.dto.ErrorResponse;
+import com.kinoapp.kino.service.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -28,6 +29,12 @@ import java.util.Map;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ApiExceptionHandler {
 
+    private final Messages messages;
+
+    public ApiExceptionHandler(Messages messages) {
+        this.messages = messages;
+    }
+
     // Missing movie/screening/booking (thrown by the services)
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleStatus(ResponseStatusException ex, HttpServletRequest req) {
@@ -39,19 +46,19 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest req) {
         Map<String, String> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(f -> fields.putIfAbsent(f.getField(), f.getDefaultMessage()));
-        return body(HttpStatus.BAD_REQUEST, "Validation failed", req, fields);
+        return body(HttpStatus.BAD_REQUEST, messages.get("error.validation"), req, fields);
     }
 
     // Broken JSON, wrong types, bad date format
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest req) {
-        return body(HttpStatus.BAD_REQUEST, "Malformed or unreadable JSON body", req, null);
+        return body(HttpStatus.BAD_REQUEST, messages.get("error.json"), req, null);
     }
 
     // e.g. /api/movies/abc
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
-        return body(HttpStatus.BAD_REQUEST, "Parameter '" + ex.getName() + "' has an invalid value", req, null);
+        return body(HttpStatus.BAD_REQUEST, messages.get("error.param", ex.getName()), req, null);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -65,7 +72,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler({IllegalStateException.class, DataIntegrityViolationException.class})
     public ResponseEntity<ErrorResponse> handleConflict(Exception ex, HttpServletRequest req) {
         log.debug("Conflict", ex);
-        String msg = ex instanceof IllegalStateException ? ex.getMessage() : "Request conflicts with existing data";
+        String msg = ex instanceof IllegalStateException ? ex.getMessage() : messages.get("error.conflict");
         return body(HttpStatus.CONFLICT, msg, req, null);
     }
 
@@ -74,6 +81,6 @@ public class ApiExceptionHandler {
         // One line per rejected request; no stack trace and no request data
         log.warn("{} {} -> {} {}", req.getMethod(), req.getRequestURI(), status.value(), message);
         return ResponseEntity.status(status).body(new ErrorResponse(
-                LocalDateTime.now(), status.value(), status.getReasonPhrase(), message, req.getRequestURI(), fields));
+                LocalDateTime.now(), status.value(), messages.status(status), message, req.getRequestURI(), fields));
     }
 }

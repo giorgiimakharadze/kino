@@ -18,11 +18,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, JsonSecurityErrors errors) throws Exception {
         http
                 // Pure REST API plus plain HTML forms: no CSRF tokens
                 .csrf(csrf -> csrf.disable())
-                .httpBasic(Customizer.withDefaults())
+                // Same login as Customizer.withDefaults(), but wrong credentials also get the localized JSON 401
+                .httpBasic(basic -> basic.authenticationEntryPoint(errors))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 .logout(Customizer.withDefaults())
                 // H2 console is rendered in frames
                 .headers(h -> h.frameOptions(f -> f.sameOrigin()))

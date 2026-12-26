@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // Runs against a real database, with only the booking service loaded
 @DataJpaTest
-@Import(BookingService.class)
+@Import({BookingService.class, Messages.class})
 class BookingServiceTest {
 
     @Autowired

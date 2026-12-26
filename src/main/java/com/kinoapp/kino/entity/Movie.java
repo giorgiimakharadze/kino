@@ -2,6 +2,7 @@ package com.kinoapp.kino.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import org.hibernate.annotations.BatchSize;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
@@ -36,6 +37,7 @@ public class Movie {
 
     // Owning side of the many-to-many: creates the movie_genres join table
     @ManyToMany
+    @BatchSize(size = 50) // genres of 50 movies in one query instead of one query per movie
     @JoinTable(
             name = "movie_genres",
             joinColumns = @JoinColumn(name = "movie_id"),

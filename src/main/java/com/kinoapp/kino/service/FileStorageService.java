@@ -19,9 +19,11 @@ public class FileStorageService {
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
 
     private final Path uploadDir;
+    private final Messages messages;
 
     // Folder comes from application.properties
-    public FileStorageService(@Value("${app.upload-dir}") String dir) {
+    public FileStorageService(@Value("${app.upload-dir}") String dir, Messages messages) {
+        this.messages = messages;
         this.uploadDir = Path.of(dir).toAbsolutePath().normalize();
         try {
             Files.createDirectories(uploadDir);
@@ -34,7 +36,7 @@ public class FileStorageService {
     public String store(MultipartFile file) {
         String ext = StringUtils.getFilenameExtension(file.getOriginalFilename());
         if (ext == null || !ALLOWED_EXTENSIONS.contains(ext.toLowerCase())) {
-            throw new IllegalArgumentException("Poster must be a jpg, png or webp image");
+            throw new IllegalArgumentException(messages.get("error.poster.type"));
         }
         // Random name for the file
         String name = UUID.randomUUID() + "." + ext.toLowerCase();

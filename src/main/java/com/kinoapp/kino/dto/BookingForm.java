@@ -13,18 +13,19 @@ import lombok.Setter;
 @Setter
 public class BookingForm {
 
-    @NotNull(message = "Screening is required")
+    @NotNull(message = "{validation.booking.screening.required}")
     private Long screeningId;
 
-    @NotBlank(message = "Name is required")
-    @Size(max = 100, message = "Name must be at most 100 characters")
+    @NotBlank(message = "{validation.booking.name.required}")
+    @Size(max = 100, message = "{validation.booking.name.size}")
     private String customerName;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email is not valid")
+    @NotBlank(message = "{validation.booking.email.required}")
+    @Email(message = "{validation.booking.email.invalid}")
+    @Size(max = 255, message = "{validation.booking.email.size}")
     private String customerEmail;
 
-    @Min(value = 1, message = "Book at least 1 seat")
-    @Max(value = 10, message = "You can book at most 10 seats at once")
+    @Min(value = 1, message = "{validation.booking.seats.min}")
+    @Max(value = 10, message = "{validation.booking.seats.max}")
     private int seats;
 }

@@ -125,7 +125,7 @@ class ApiSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(MOVIE.replace("}", ",\"genreIds\":[" + genreId + ",999999]}")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Unknown genre id"));
+                .andExpect(jsonPath("$.message").value("უცნობი ჟანრის ID"));
     }
 
     // --- screening update and delete ---
@@ -192,13 +192,14 @@ class ApiSecurityTest {
         mvc.perform(get("/api/movies/999999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("Movie not found"))
+                .andExpect(jsonPath("$.message").value("ფილმი ვერ მოიძებნა"))
                 .andExpect(jsonPath("$.path").value("/api/movies/999999"));
     }
 
     @Test
     void invalidBodyIs400WithFieldErrors() throws Exception {
         mvc.perform(post("/api/movies").with(httpBasic("admin", "admin123"))
+                        .header("Accept-Language", "en")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"\",\"durationMinutes\":0}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.title").value("Title is required"))
@@ -240,7 +241,7 @@ class ApiSecurityTest {
                         .content("{\"screeningId\":" + screeningId
                                 + ",\"customerName\":\"Ann\",\"customerEmail\":\"a@b.co\",\"seats\":3}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("Only 2 seat(s) left"));
+                .andExpect(jsonPath("$.message").value("დარჩენილია მხოლოდ 2 ადგილი"));
 
         // a booked movie cannot be deleted
         mvc.perform(post("/api/bookings").with(httpBasic("user", "user123"))

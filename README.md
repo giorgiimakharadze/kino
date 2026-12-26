@@ -8,6 +8,7 @@ The project has two parts, built one after the other:
 |---|---|---|
 | **Midterm** | Server-rendered website (Thymeleaf): movies, screenings, bookings, poster upload, Docker | [Part 1: Midterm](#part-1-midterm) |
 | **Assignment 1** | Secured JSON REST API on top of the midterm: `@RestController`s, Spring Security, global JSON error handling, Swagger | [Part 2: Assignment 1](#part-2-assignment-1) |
+| **Assignment 2** | Logging (console and rolling files, dev/prod profiles) and localization (Georgian default, English) | [Part 3: Assignment 2](#part-3-assignment-2) |
 
 ## Run it
 
@@ -19,7 +20,7 @@ Needs Java 17 or newer. From the project folder:
 
 Then open the website at <http://localhost:8080> and Swagger UI at <http://localhost:8080/swagger-ui.html>.
 
-Run the tests with `./mvnw test` (22 tests: 6 from the midterm, 16 for assignment 1).
+Run the tests with `./mvnw test` (44 tests: 6 from the midterm, 16 for assignment 1, the rest for assignment 2 and the review fixes).
 
 **Sample data.** On every start the app loads 22 real films (title, description, year, duration, poster)
 from the free [Studio Ghibli API](https://ghibliapi.vercel.app), with two future screenings each.
@@ -166,7 +167,7 @@ centralized exception handling and Swagger. The website from Part 1 is kept; the
 |---|---|
 | **1. REST API.** `@RestController`, JSON only, CRUD (GET, POST, PUT, DELETE) | `MovieApiController`, `ScreeningApiController`, `BookingApiController` in `controller/` |
 | **2. `SecurityConfig`**, protected endpoints, public endpoints and Swagger open | `config/SecurityConfig.java` (access rules below) |
-| HTTP Basic with `Customizer.withDefaults()` | `httpBasic(Customizer.withDefaults())` |
+| HTTP Basic | `httpBasic(...)`; assignment 2 gave it a JSON entry point so a wrong password also gets a localized JSON 401 |
 | Logout with `Customizer.withDefaults()` | `logout(Customizer.withDefaults())` |
 | CSRF disabled | `csrf(csrf -> csrf.disable())` |
 | **`UserDetailsService` backed by the database** | `DbUserDetailsService`, `AppUser` entity (table `app_user`), `AppUserRepository` |
@@ -234,7 +235,8 @@ curl -u admin:admin123 -X POST http://localhost:8080/api/movies \
 
 ### Error handling
 
-`ApiExceptionHandler` (`@RestControllerAdvice`, only for the `@RestController`s) turns exceptions into JSON:
+`ApiExceptionHandler` (`@RestControllerAdvice`, only for the `@RestController`s) turns exceptions into JSON.
+Since assignment 2 the texts are translated (Georgian by default, see [Part 3](#part-3-assignment-2)); the examples here show English:
 
 ```json
 {
@@ -289,6 +291,153 @@ Nothing else in the midterm code was touched, and all midterm tests still pass.
 
 - Roles are stored but not enforced (any logged-in user may delete). There is no registration endpoint.
 - The demo passwords default to `admin123` / `user123`.
-- The API movie list returns at most 1000 movies and has no paging parameters. The screening and booking lists are not paged.
+- The three API lists return at most 1000 rows each (movies by title, screenings by start time, bookings by id) and have no paging parameters.
 - Lowering a screening's seat count below the seats already booked is not blocked.
-- The 401 error body comes from Spring Boot and has a slightly different shape from the other errors.
+
+---
+
+# Part 3: Assignment 2
+
+Goal: add **logging** (console and file appenders, rolling, a separate error log, dev/prod profiles, safe and
+meaningful entries from the CRUD, security and exception flows) and **localization** (a multi-language API, Georgian
+first, plus English).
+
+## Requirements and where they are done
+
+| Requirement | Done in |
+|---|---|
+| **Spring Boot's built-in logging** (Logback), console and file appenders | `src/main/resources/logback-spring.xml` |
+| Level, pattern, file path and name | levels per profile in `logback-spring.xml`; patterns and folder in `application.properties` (`logging.pattern.*`, `app.log-dir`); files `logs/kino.log` and `logs/kino-error.log` |
+| **Rolling policy** | `SizeAndTimeBasedRollingPolicy`: a new file every day or at 10 MB, gzipped, kept 14 days, 200 MB in total |
+| **Separate error log** | `kino-error.log` (ERROR only) |
+| **Profiles dev / prod** | `<springProfile>` blocks in `logback-spring.xml`; `dev` is the default, Docker uses `prod` |
+| **CRUD entries** | INFO lines in `MovieService`, `ScreeningService`, `BookingService` |
+| **Security entries** | `config/SecurityEventLogger` |
+| **Exception entries** | `ApiExceptionHandler` and `GlobalExceptionHandler` |
+| **No passwords or tokens** | see "What is logged"; guarded by `LoggingTest` |
+| **MessageSource + locale resolution** | `config/I18nConfig` (Accept-Language), Spring Boot's `MessageSource` with `messages*.properties` |
+| **Georgian (ka) primary, one more language** | `messages.properties` (ka, default) and `messages_en.properties` (en) |
+| **Fallback** | an unsupported language gets Georgian (`spring.messages.fallback-to-system-locale=false`) |
+| **Localized validation messages** | message keys such as `{validation.movie.title.required}` in the form classes |
+| **Localized error responses** | `ApiExceptionHandler`, `Messages`, and `JsonSecurityErrors` for 401 and 403 |
+| **Localized status messages** | `status.*` keys fill the `error` field (`Not Found` / `ვერ მოიძებნა`) |
+
+## Logging
+
+**Profiles.** `dev` is the default (`spring.profiles.active=dev` in `application.properties`). It logs `com.kinoapp` at
+DEBUG and shows the SQL. `prod` logs INFO and no SQL. Docker runs `prod`. Switch with
+`--spring.profiles.active=prod` or the environment variable `SPRING_PROFILES_ACTIVE=prod`.
+
+**Files** (folder `logs/`, changed with `app.log-dir` or the environment variable `APP_LOG_DIR`):
+
+| File | Content | Rolling |
+|---|---|---|
+| `kino.log` | INFO and above | daily or at 10 MB, 14 days, 200 MB cap, old files gzipped |
+| `kino-error.log` | ERROR only | daily or at 10 MB, 30 days, 100 MB cap |
+
+Console pattern: `13:19:15.214 INFO  [thread] logger - message`. File pattern adds the date.
+In Docker the files are on the `kino-logs` volume (see the Docker section).
+
+**What is logged**
+
+| Flow | Level | Example |
+|---|---|---|
+| Create, update, delete, book, cancel | INFO | `Booking created id=1 screening=1 seats=2` |
+| A request that was rejected (404, 400, 409) | WARN | `PUT /api/screenings/3 -> 409 That hall is already used at this time` |
+| Wrong password or unknown user | WARN | `Login failed user=admin reason=BadCredentialsException` |
+| Not logged in (401) or not allowed (403) | WARN | `Access denied user=anonymousUser GET /api/bookings` |
+| Successful login | DEBUG | `Login ok user=admin` (HTTP Basic logs in on every request, so it is not INFO) |
+| Real crashes (5xx) | ERROR | written by Spring Boot with the stack trace, so they also land in `kino-error.log` |
+
+**What is not logged.** Passwords, the `Authorization` header, request bodies, and customer names and emails (bookings are
+logged by id and seat count only). Usernames come from the client, so line breaks are removed and the length is capped
+at 50 characters before they are logged. `LoggingTest` makes real requests and fails if any of these secrets reach the log.
+
+## Localization
+
+**Language selection.** The language comes from the `Accept-Language` header.
+
+| Request | Language |
+|---|---|
+| no header | Georgian (`ka`) |
+| `Accept-Language: en` or `en-US,en;q=0.9` | English |
+| `Accept-Language: fr` or `de` | Georgian (fallback) |
+| `Accept-Language: fr-FR,fr;q=0.9,en;q=0.8` | English (best supported language) |
+
+In Swagger UI every operation has an **Accept-Language** dropdown (`ka` / `en`).
+
+```
+curl http://localhost:8080/api/movies/999
+{"timestamp":"...","status":404,"error":"ვერ მოიძებნა","message":"ფილმი ვერ მოიძებნა","path":"/api/movies/999"}
+
+curl -H "Accept-Language: en" http://localhost:8080/api/movies/999
+{"timestamp":"...","status":404,"error":"Not Found","message":"Movie not found","path":"/api/movies/999"}
+```
+
+**Message files** (`src/main/resources`, UTF-8): `messages.properties` is Georgian and also the default for any other
+language; `messages_en.properties` is English. Both have the same keys:
+
+| Key group | Used for |
+|---|---|
+| `status.*` | the `error` field of an error response (400, 401, 403, 404, 409) |
+| `validation.*` | field errors of the forms and request bodies; `{max}` and `{value}` come from the annotation |
+| `error.*` | messages of not found, business rules (no seats left, hall taken, delete blocked), bad JSON, 401 and 403 |
+
+To add a language, copy `messages_en.properties` to `messages_xx.properties`, translate it, and add the locale in
+`I18nConfig`. A test fails if the two files ever have different keys or placeholders.
+
+**Where each message comes from**
+
+- Validation: the annotations in `MovieForm`, `ScreeningForm` and `BookingForm` carry keys; Spring Boot's validator
+  resolves them with the request language.
+- Services: `MovieService`, `ScreeningService`, `BookingService` and `FileStorageService` use `Messages`
+  (a small helper over `MessageSource`) when they throw.
+- 401 and 403 are decided by Spring Security before any controller runs, so `JsonSecurityErrors` writes them in the same
+  JSON shape and language. It keeps the `WWW-Authenticate` header, so browsers still show the login popup.
+
+## What assignment 2 added or changed
+
+New files:
+
+- `src/main/resources/logback-spring.xml`, `messages.properties`, `messages_en.properties`
+- `config/SecurityEventLogger`, `config/I18nConfig`, `config/JsonSecurityErrors`
+- `service/Messages`
+- tests: `LoggingTest`, `I18nConfigTest`, `ApiI18nTest`
+
+Changed files:
+
+- `application.properties`: profile, log folder, log patterns, message fallback; `spring.jpa.show-sql` removed (the dev profile logs SQL).
+- `MovieService`, `ScreeningService`, `BookingService`: INFO log lines, and messages come from `Messages` instead of hardcoded text.
+- `FileStorageService`: poster-type message from `Messages`.
+- `ApiExceptionHandler`, `GlobalExceptionHandler`: one WARN line per error, translated messages.
+- `SecurityConfig`: `JsonSecurityErrors` as the entry point and access-denied handler.
+- `MovieForm`, `ScreeningForm`, `BookingForm`: validation messages are keys; the hall name got a 255 character limit.
+- `OpenApiConfig`: the Accept-Language header on every operation.
+- `Dockerfile`, `docker-compose.yml`: `prod` profile and the `kino-logs` volume.
+- `.gitignore`: `logs/`.
+
+Fixes after a code review (they touch assignment 1 and midterm code):
+
+- `Screening`: a unique constraint on hall + start time. The old "is the hall free?" check could be passed by two requests at the same
+  moment (40 simultaneous requests stored up to 3 rows). `ScreeningService` now catches a clash and answers with the usual "hall is taken" message (409).
+  With `ddl-auto=update` the constraint is added to an existing Docker database too, but if that data already holds duplicate
+  hall + time rows the constraint is skipped with a warning in the log; `docker compose down -v` gives a clean start.
+- `Movie` (`@BatchSize`) and `ScreeningRepository` (entity graph): the list endpoints no longer run one query per row
+  (`GET /api/movies` went from 24 SQL statements to 3 for 22 movies). The website's movie list profits too.
+- `ScreeningService.all()` and `BookingService.all()` return at most 1000 rows, like the movie list.
+- `BookingForm`: the email is limited to 255 characters (the column size). Before, a 308-character address got a 409 instead of a 400.
+- New tests: `ScreeningRaceTest` (30 threads, one winner) and `QueryCountTest` (statement count of the movie and screening lists).
+- Existing tests: `BookingServiceTest` and `ScreeningServiceTest` also import `Messages`; three assertions in `ApiSecurityTest`
+  now expect the Georgian default.
+
+## Known limits (assignment 2)
+
+- The website's HTML pages (Thymeleaf templates and flash messages) are still English. Its validation and error messages
+  follow the browser language, so a Georgian browser can show a mixed page. The assignment is about the API.
+- Spring's own answers for 405 and 415, and Boot's JSON 500, stay in English.
+- Log lines show the request's language for error texts (for example Georgian for a default request).
+- HTTP Basic has no session, so there is no logout log line. Successful logins are DEBUG only.
+- Spring's own answers (415 wrong Content-Type, 405 wrong method) log one extra WARN line of their own (`Resolved [...]`).
+- With `spring-boot-devtools` (when started with `mvnw spring-boot:run`) Spring also adds a `Resolved [...]` WARN line for every
+  handled error, and the 415 body includes a stack trace. Neither happens in the packaged jar or in Docker (checked in Docker).
+- The Georgian texts were written for this project and should be reviewed by a native speaker.

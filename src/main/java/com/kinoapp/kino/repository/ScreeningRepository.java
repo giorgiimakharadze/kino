@@ -2,6 +2,9 @@ package com.kinoapp.kino.repository;
 
 import com.kinoapp.kino.entity.Screening;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +17,11 @@ import java.util.Optional;
 
 @Repository
 public interface ScreeningRepository extends JpaRepository<Screening, Long> {
+
+    // The API list shows the movie title, so load the movie in the same query
+    @Override
+    @EntityGraph(attributePaths = "movie")
+    Page<Screening> findAll(Pageable pageable);
 
     // future screenings of one movie, soonest first
     @Query("select s from Screening s where s.movie.id = :movieId and s.startTime > :now order by s.startTime")

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // Checks the data rules: no deleting a movie that has bookings, no double-booked halls
 @DataJpaTest
-@Import({ScreeningService.class, MovieService.class, BookingService.class, FileStorageService.class})
+@Import({ScreeningService.class, MovieService.class, BookingService.class, FileStorageService.class, Messages.class})
 class ScreeningServiceTest {
 
     @Autowired

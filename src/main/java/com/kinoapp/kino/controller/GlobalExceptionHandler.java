@@ -1,5 +1,6 @@
 package com.kinoapp.kino.controller;
 
+import com.kinoapp.kino.service.Messages;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -12,6 +13,12 @@ import org.springframework.web.servlet.ModelAndView;
 @Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {
+
+    private final Messages messages;
+
+    public GlobalExceptionHandler(Messages messages) {
+        this.messages = messages;
+    }
 
     // Business rule broken or bad input like a wrong file type
     @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})
@@ -30,7 +37,7 @@ public class GlobalExceptionHandler {
     // File bigger than max-file-size
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ModelAndView handleTooBig(MaxUploadSizeExceededException ex) {
-        return errorPage(HttpStatus.PAYLOAD_TOO_LARGE, "The file is too large (max 5 MB)");
+        return errorPage(HttpStatus.PAYLOAD_TOO_LARGE, messages.get("error.upload.tooLarge"));
     }
 
     private ModelAndView errorPage(HttpStatus status, String message) {

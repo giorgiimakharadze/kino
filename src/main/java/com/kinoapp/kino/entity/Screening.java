@@ -12,6 +12,8 @@ import java.util.List;
 
 // A single showing of a movie in a hall at a given time
 @Entity
+// The database refuses a second screening in the same hall at the same time, even when two requests race
+@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"hall", "startTime"}))
 @Getter
 @Setter
 @NoArgsConstructor
