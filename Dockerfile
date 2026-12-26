@@ -10,7 +10,8 @@ COPY --from=build /app/target/*.jar app.jar
 
 ENV SPRING_DATASOURCE_URL=jdbc:h2:file:/app/data/kinodb
 ENV APP_UPLOAD_DIR=/app/uploads
-RUN mkdir -p /app/data /app/uploads
+ENV APP_LOG_DIR=/app/logs
+RUN mkdir -p /app/data /app/uploads /app/logs
 
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

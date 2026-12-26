@@ -47,6 +47,9 @@ bookings, users and posters stay after a restart.
 - The container's clock is UTC, so "start time must be in the future" is checked against UTC.
   Add `TZ: <your time zone>` under `environment:` in `docker-compose.yml` if that matters to you.
 - The H2 console is switched off in Docker (assignment 1, see below).
+- In Docker the app runs with the `prod` profile (INFO logs, no SQL). The log files `kino.log` and `kino-error.log`
+  are on a third volume, `kino-logs`. Read them with `docker compose exec kino tail -f /app/logs/kino.log`.
+  `docker compose down -v` deletes them with the rest of the data.
 
 ---
 

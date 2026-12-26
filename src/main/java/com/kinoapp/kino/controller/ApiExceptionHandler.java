@@ -21,7 +21,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 // JSON errors for the @RestController API only; the HTML pages keep GlobalExceptionHandler.
-// No catch-all on purpose: Spring answers its own request errors (415, 405...) and Boot answers real crashes with a JSON 500.
+// No catch-all on purpose: Spring answers its own request errors (415, 405...) and Boot answers real crashes with a JSON 500
+// (Boot logs those at ERROR with the stack trace, so they land in kino-error.log).
 @Slf4j
 @RestControllerAdvice(annotations = RestController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -55,21 +56,23 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadInput(IllegalArgumentException ex, HttpServletRequest req) {
-        // Library bugs throw this type too, so keep a trace
-        log.warn("Request failed", ex);
+        // Library bugs throw this type too, so keep the trace (visible at DEBUG)
+        log.debug("Bad input", ex);
         return body(HttpStatus.BAD_REQUEST, ex.getMessage(), req, null);
     }
 
     // Business rule broken: no seats left, hall taken, movie has bookings
     @ExceptionHandler({IllegalStateException.class, DataIntegrityViolationException.class})
     public ResponseEntity<ErrorResponse> handleConflict(Exception ex, HttpServletRequest req) {
-        log.warn("Request failed", ex);
+        log.debug("Conflict", ex);
         String msg = ex instanceof IllegalStateException ? ex.getMessage() : "Request conflicts with existing data";
         return body(HttpStatus.CONFLICT, msg, req, null);
     }
 
     private ResponseEntity<ErrorResponse> body(HttpStatus status, String message, HttpServletRequest req,
                                                Map<String, String> fields) {
+        // One line per rejected request; no stack trace and no request data
+        log.warn("{} {} -> {} {}", req.getMethod(), req.getRequestURI(), status.value(), message);
         return ResponseEntity.status(status).body(new ErrorResponse(
                 LocalDateTime.now(), status.value(), status.getReasonPhrase(), message, req.getRequestURI(), fields));
     }

@@ -16,8 +16,8 @@ public class GlobalExceptionHandler {
     // Business rule broken or bad input like a wrong file type
     @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})
     public ModelAndView handleRuleViolation(RuntimeException ex) {
-        // Log it: library bugs throw these types too and would otherwise be invisible
-        log.warn("Request failed", ex);
+        // Keep the trace: library bugs throw these types too and would otherwise be invisible
+        log.debug("Request failed", ex);
         return errorPage(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
@@ -34,6 +34,7 @@ public class GlobalExceptionHandler {
     }
 
     private ModelAndView errorPage(HttpStatus status, String message) {
+        log.warn("Error page {}: {}", status.value(), message);
         ModelAndView mav = new ModelAndView("error");
         mav.setStatus(status);
         mav.addObject("status", status.value());

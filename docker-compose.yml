@@ -4,6 +4,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      SPRING_PROFILES_ACTIVE: prod   # INFO logs, no SQL; log files go to the kino-logs volume
       SPRING_H2_CONSOLE_ENABLED: "false"
       # set KINO_ADMIN_PASSWORD / KINO_USER_PASSWORD in your shell or a .env file to change the first-start logins
       APP_ADMIN_PASSWORD: ${KINO_ADMIN_PASSWORD:-admin123}
@@ -11,7 +12,9 @@ services:
     volumes:
       - kino-data:/app/data         # the H2 database file
       - kino-uploads:/app/uploads   # uploaded posters
+      - kino-logs:/app/logs         # kino.log and kino-error.log
 
 volumes:
   kino-data:
   kino-uploads:
+  kino-logs:
