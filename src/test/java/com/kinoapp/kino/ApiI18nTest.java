@@ -1,6 +1,10 @@
 package com.kinoapp.kino;
 
+import com.kinoapp.kino.config.JsonSecurityErrors;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -8,7 +12,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.nio.charset.StandardCharsets;
+
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,6 +33,8 @@ class ApiI18nTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private JsonSecurityErrors securityErrors;
 
     private MockHttpServletRequestBuilder createMovie(String body) {
         return post("/api/movies").with(httpBasic("admin", "admin123"))
@@ -136,13 +146,22 @@ class ApiI18nTest {
 
     @Test
     void notAllowedIsALocalizedJson403() throws Exception {
-        // the H2 console is for admins only
-        mvc.perform(get("/h2-console/").with(httpBasic("user", "user123")).header("Accept-Language", "en"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("Forbidden"))
-                .andExpect(jsonPath("$.message").value("You do not have permission to do this"));
-        mvc.perform(get("/h2-console/").with(httpBasic("user", "user123")))
-                .andExpect(jsonPath("$.message").value("ამ მოქმედების უფლება არ გაქვთ"));
+        // no API endpoint is role-protected yet, so call the 403 handler the way Spring Security does
+        assertForbiddenBody("en", "Forbidden", "You do not have permission to do this");
+        assertForbiddenBody(null, "წვდომა აკრძალულია", "ამ მოქმედების უფლება არ გაქვთ");
+    }
+
+    private void assertForbiddenBody(String language, String error, String message) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/anything");
+        if (language != null) {
+            request.addHeader("Accept-Language", language);
+        }
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        securityErrors.handle(request, response, new AccessDeniedException("denied"));
+        String body = response.getContentAsString(StandardCharsets.UTF_8);
+        assertEquals(403, response.getStatus());
+        assertTrue(body.contains("\"error\":\"" + error + "\""), body);
+        assertTrue(body.contains("\"message\":\"" + message + "\""), body);
     }
 
     // --- Swagger ---

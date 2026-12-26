@@ -23,8 +23,51 @@
             <a class="nav-link nav-movies" th:href="@{/movies}">Movies</a>
             <a class="nav-link" th:href="@{/bookings}">My bookings</a>
             <a class="btn" th:href="@{/movies/new}">Add movie</a>
+            <th:block th:if="${@auth.username() == null}">
+                <button type="button" class="btn--secondary" data-login-open>Log in</button>
+            </th:block>
+            <th:block th:if="${@auth.username() != null}">
+                <span class="nav-user" th:text="${@auth.username()}">admin</span>
+                <form method="post" th:action="@{/logout}" class="nav-form">
+                    <button type="submit" class="btn--secondary">Log out</button>
+                </form>
+            </th:block>
         </nav>
     </div>
+
+    <!-- Login modal: opened by the header button, or by ?login when a page needs a login -->
+    <dialog id="login-dialog" class="login" aria-labelledby="login-title" th:if="${@auth.username() == null}">
+        <form method="post" th:action="@{/login}">
+            <h2 id="login-title">Log in</h2>
+            <p class="muted">Log in to add, edit or delete movies and screenings.</p>
+            <p class="error field" role="alert" th:if="${param.error}">Wrong username or password.</p>
+            <div class="field">
+                <label for="login-username">Username</label>
+                <input id="login-username" name="username" type="text" autocomplete="username" required>
+            </div>
+            <div class="field">
+                <label for="login-password">Password</label>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="btn-row">
+                <button type="submit">Log in</button>
+                <button type="button" class="btn--secondary" data-login-close>Cancel</button>
+            </div>
+        </form>
+    </dialog>
+    <script>
+        (function () {
+            var dialog = document.getElementById('login-dialog');
+            if (!dialog) return;
+            document.querySelectorAll('[data-login-open]').forEach(function (b) {
+                b.addEventListener('click', function () { dialog.showModal(); });
+            });
+            dialog.querySelector('[data-login-close]').addEventListener('click', function () { dialog.close(); });
+            // closing drops ?login&error from the address, so a reload does not open it again
+            dialog.addEventListener('close', function () { history.replaceState(null, '', location.pathname); });
+            if (/[?&]login(&|=|$)/.test(location.search)) dialog.showModal();
+        })();
+    </script>
 </header>
 
 <!-- Shared footer; the film data credit lives here, in one line -->

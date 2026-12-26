@@ -16,11 +16,13 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Real security chain, real database users (admin/admin123, user/user123 from the seeder).
@@ -69,19 +71,20 @@ class ApiSecurityTest {
     @Test
     void websiteWritesNeedLoginButBrowsingDoesNot() throws Exception {
         mvc.perform(get("/movies")).andExpect(status().isOk());
-        mvc.perform(post("/movies").param("title", "X")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/movies/1").param("_method", "delete")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/movies/new")).andExpect(status().isUnauthorized());
+        // a browser is sent to the login page, never shown a JSON error
+        mvc.perform(post("/movies").param("title", "X")).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/movies/1").param("_method", "delete")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/movies/new")).andExpect(redirectedUrl("/login"));
     }
 
     @Test
     void h2ConsoleIsAdminOnly() throws Exception {
-        mvc.perform(get("/h2-console/")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/h2-console/").with(httpBasic("user", "user123"))).andExpect(status().isForbidden());
+        mvc.perform(get("/h2-console/")).andExpect(redirectedUrl("/login"));
+        mvc.perform(get("/h2-console/").with(user("user").roles("USER"))).andExpect(status().isForbidden());
         // MockMvc has no H2 servlet (404), so only check that security lets the admin through
-        int adminStatus = mvc.perform(get("/h2-console/").with(httpBasic("admin", "admin123")))
+        int adminStatus = mvc.perform(get("/h2-console/").with(user("admin").roles("ADMIN")))
                 .andReturn().getResponse().getStatus();
-        assertTrue(adminStatus != 401 && adminStatus != 403);
+        assertTrue(adminStatus != 302 && adminStatus != 403);
     }
 
     @Test

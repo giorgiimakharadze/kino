@@ -20,7 +20,7 @@ Needs Java 17 or newer. From the project folder:
 
 Then open the website at <http://localhost:8080> and Swagger UI at <http://localhost:8080/swagger-ui.html>.
 
-Run the tests with `./mvnw test` (44 tests: 6 from the midterm, 16 for assignment 1, the rest for assignment 2 and the review fixes).
+Run the tests with `./mvnw test` (52 tests: 6 from the midterm, 16 for assignment 1, the rest for assignment 2, the review fixes and the login modal).
 
 **Sample data.** On every start the app loads 22 real films (title, description, year, duration, poster)
 from the free [Studio Ghibli API](https://ghibliapi.vercel.app), with two future screenings each.
@@ -168,8 +168,8 @@ centralized exception handling and Swagger. The website from Part 1 is kept; the
 | **1. REST API.** `@RestController`, JSON only, CRUD (GET, POST, PUT, DELETE) | `MovieApiController`, `ScreeningApiController`, `BookingApiController` in `controller/` |
 | **2. `SecurityConfig`**, protected endpoints, public endpoints and Swagger open | `config/SecurityConfig.java` (access rules below) |
 | HTTP Basic | `httpBasic(...)`; assignment 2 gave it a JSON entry point so a wrong password also gets a localized JSON 401 |
-| Logout with `Customizer.withDefaults()` | `logout(Customizer.withDefaults())` |
-| CSRF disabled | `csrf(csrf -> csrf.disable())` |
+| Logout with `Customizer.withDefaults()` | `logout(Customizer.withDefaults())` in the website chain (the part with a session) |
+| CSRF disabled | `csrf(csrf -> csrf.disable())` in both chains (the website's session cookie is `SameSite=Lax`) |
 | **`UserDetailsService` backed by the database** | `DbUserDetailsService`, `AppUser` entity (table `app_user`), `AppUserRepository` |
 | **`BCryptPasswordEncoder`** | `PasswordEncoder` bean in `SecurityConfig`; users are seeded with hashed passwords in `DataSeeder` |
 | **3. Global exception handling** with `@RestControllerAdvice`, structured JSON | `controller/ApiExceptionHandler.java`, body class `dto/ErrorResponse.java` |
@@ -229,9 +229,13 @@ curl -u admin:admin123 -X POST http://localhost:8080/api/movies \
 - Swagger UI and `/v3/api-docs` need no login.
 - The H2 console (`/h2-console`) needs the `ADMIN` login and is switched off in Docker.
 - On the website, browsing, booking and cancelling stay public. Adding, editing and deleting movies, adding
-  screenings and the forms for those now need a login (the browser shows a Basic login popup).
+  screenings and the forms for those need a login. The website logs in with a **form in a modal** (the "Log in" button in the
+  header; a protected page opens the modal by itself and takes you back to that page after login). It uses a session cookie
+  (`HttpOnly`, `SameSite=Lax`); "Log out" is in the header once you are logged in.
   Without this the API protection could be skipped by using the website's forms.
-- CSRF is disabled because this is a stateless JSON API. Login is HTTP Basic, so use HTTPS on a real network.
+- The API and the website are two security chains (`SecurityConfig`): `/api/**` is stateless HTTP Basic with JSON errors; the rest
+  is the website with the form login. A website session does not log you in to the API, and Basic credentials do not open website pages.
+- CSRF is disabled, as the assignment asks. Use HTTPS on a real network: Basic and the login form both send the password as text.
 
 ### Error handling
 
@@ -284,6 +288,8 @@ Changed midterm files:
 - `DataSeeder`: also creates the two login users (passwords from properties).
 - `application.properties`: the two seed passwords.
 - `docker-compose.yml`: turns the H2 console off and passes the seed passwords.
+- `fragments/layout.html` (the header on every page), `style.css`, new `LoginController` and `AuthView`: the website's login modal,
+  "Log in" / "Log out" in the header, and the session-based login described above.
 
 Nothing else in the midterm code was touched, and all midterm tests still pass.
 
@@ -347,6 +353,7 @@ In Docker the files are on the `kino-logs` volume (see the Docker section).
 | Wrong password or unknown user | WARN | `Login failed user=admin reason=BadCredentialsException` |
 | Not logged in (401) or not allowed (403) | WARN | `Access denied user=anonymousUser GET /api/bookings` |
 | Successful login | DEBUG | `Login ok user=admin` (HTTP Basic logs in on every request, so it is not INFO) |
+| Website logout | INFO | `Logout user=admin` |
 | Real crashes (5xx) | ERROR | written by Spring Boot with the stack trace, so they also land in `kino-error.log` |
 
 **What is not logged.** Passwords, the `Authorization` header, request bodies, and customer names and emails (bookings are
@@ -393,7 +400,7 @@ To add a language, copy `messages_en.properties` to `messages_xx.properties`, tr
 - Services: `MovieService`, `ScreeningService`, `BookingService` and `FileStorageService` use `Messages`
   (a small helper over `MessageSource`) when they throw.
 - 401 and 403 are decided by Spring Security before any controller runs, so `JsonSecurityErrors` writes them in the same
-  JSON shape and language. It keeps the `WWW-Authenticate` header, so browsers still show the login popup.
+  JSON shape and language. It is used by the `/api` chain only; website pages send a browser to the login modal instead of showing JSON.
 
 ## What assignment 2 added or changed
 
@@ -436,7 +443,7 @@ Fixes after a code review (they touch assignment 1 and midterm code):
   follow the browser language, so a Georgian browser can show a mixed page. The assignment is about the API.
 - Spring's own answers for 405 and 415, and Boot's JSON 500, stay in English.
 - Log lines show the request's language for error texts (for example Georgian for a default request).
-- HTTP Basic has no session, so there is no logout log line. Successful logins are DEBUG only.
+- Only the website has sessions, so only a website logout is logged (`Logout user=...`). Successful logins are DEBUG only.
 - Spring's own answers (415 wrong Content-Type, 405 wrong method) log one extra WARN line of their own (`Resolved [...]`).
 - With `spring-boot-devtools` (when started with `mvnw spring-boot:run`) Spring also adds a `Resolved [...]` WARN line for every
   handled error, and the 415 body includes a stack trace. Neither happens in the packaged jar or in Docker (checked in Docker).

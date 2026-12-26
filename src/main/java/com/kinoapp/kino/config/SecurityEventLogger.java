@@ -5,12 +5,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
 import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
+import org.springframework.security.authentication.event.LogoutSuccessEvent;
 import org.springframework.security.authorization.event.AuthorizationDeniedEvent;
 import org.springframework.stereotype.Component;
 
 // Writes security events to the log. Only the username and the kind of failure are logged:
 // never the event or authentication object, because those can carry the password.
-// No logout event: HTTP Basic has no session, so a logout request has no user to report.
 @Slf4j
 @Component
 public class SecurityEventLogger {
@@ -33,6 +33,12 @@ public class SecurityEventLogger {
         String where = e.getObject() instanceof HttpServletRequest req
                 ? req.getMethod() + " " + req.getRequestURI() : String.valueOf(e.getObject().getClass());
         log.warn("Access denied user={} {}", clean(e.getAuthentication().get().getName()), where);
+    }
+
+    // Only the website has sessions, so only a website logout shows up here
+    @EventListener
+    void onLogout(LogoutSuccessEvent e) {
+        log.info("Logout user={}", clean(e.getAuthentication().getName()));
     }
 
     // The username comes from the client: strip line breaks (log forging) and cap the length
